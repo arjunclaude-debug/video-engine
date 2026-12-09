@@ -36,6 +36,16 @@ python -m vengine.render $P hi all --jobs 6         # voice + render + mix, Hind
 
 Output goes to `out/<slug>/<lang>/`. Set `VENGINE_PUBLISH_DIR` to a folder (for example one synced by Google Drive for desktop) and `mix` also copies the final MP4 and its JSON there, for Zapier to pick up.
 
+## Daily run on your PC
+
+1. **Google Drive for desktop:** install it, choose **Mirror files**, and create a folder `My Drive/YouTube uploads`. Zapier watches this folder.
+2. **Claude Code in WSL:** `npm install -g @anthropic-ai/claude-code`, then run `claude` once in the repo folder to sign in.
+3. **Settings:** `cp scripts/settings.example.env scripts/settings.env` and put your Windows user name in the folder path.
+4. **Try it by hand:** `scripts/daily.sh`, then read `logs/<today>.log`.
+5. **Task Scheduler** (Windows): Create Task → Trigger *Daily* at a time the PC is usually on → Action *Start a program* `wsl.exe` with arguments `-d Ubuntu -- bash -lc "~/video-engine/scripts/daily.sh"` → Conditions: tick *Wake the computer to run this task* → Settings: *Run task as soon as possible after a scheduled start is missed*. Choose *Run only when user is logged on*: WSL may not start otherwise.
+
+The run takes the first unchecked topic in `topics.md`, makes both languages, copies the finals to the Drive folder, then commits the project and pushes. Keep `topics.md` stocked.
+
 ## Layout
 
 | Path | What it is |
