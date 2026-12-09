@@ -1,0 +1,6 @@
+numpy
+pillow
+scipy
+soundfile
+kokoro-onnx
+coqui-tts[codec]

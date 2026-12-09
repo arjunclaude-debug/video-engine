@@ -1,0 +1,19 @@
+{
+ "slug": "after_the_collision",
+ "extra_tail": {"title": 1.0, "close": 1.0},
+ "end_card_seconds": 8.0,
+ "youtube": {
+  "en": {
+   "file_name": "After the Collision (English)",
+   "title": "After the Collision: How the Himalaya Shaped India's Climate and Life",
+   "description": "Part two of India's great journey. After India collided with Asia about 50 million years ago, the rising Himalaya and Tibetan Plateau helped create the monsoon, built the Indo-Gangetic plains and the Bengal Fan, and shaped life on the subcontinent.\n\nDates are approximate; several are still debated. Animation is illustrative; animals are artistic reconstructions.\n\nKey sources: Dhiman et al. 2023 (PLOS ONE); Wilson et al. 2003 (Rajasaurus); Rust et al. 2010 (PNAS); Rose et al. 2014 (Nature Communications); Thewissen et al. 2007 (Nature); Thewissen et al. 1994 (Science); Biju & Bossuyt 2003 (Nature); Patnaik et al. 2009 (J. Human Evolution).",
+   "tags": ["India", "Himalaya", "plate tectonics", "monsoon", "paleontology", "Indian geography", "documentary"]
+  },
+  "hi": {
+   "file_name": "After the Collision (Hindi)",
+   "title": "टक्कर के बाद: हिमालय ने कैसे बदली भारत की जलवायु और जीवन",
+   "description": "भारत की महायात्रा का दूसरा भाग। लगभग 5 करोड़ साल पहले एशिया से टक्कर के बाद उठते हिमालय और तिब्बती पठार ने मानसून को जन्म दिया, सिंधु-गंगा के मैदान और बंगाल फ़ैन बनाए, और उपमहाद्वीप के जीवन को आकार दिया।\n\nतारीख़ें अनुमानित हैं; कई पर अब भी बहस जारी है। एनीमेशन सांकेतिक है; जीव कलात्मक पुनर्रचना हैं।\n\nमुख्य स्रोत: Dhiman et al. 2023 (PLOS ONE); Wilson et al. 2003; Rust et al. 2010 (PNAS); Rose et al. 2014 (Nature Communications); Thewissen et al. 2007 (Nature); Thewissen et al. 1994 (Science); Biju & Bossuyt 2003 (Nature); Patnaik et al. 2009 (J. Human Evolution).",
+   "tags": ["भारत", "हिमालय", "मानसून", "India", "Himalaya", "monsoon", "documentary"]
+  }
+ }
+}
