@@ -17,6 +17,7 @@ FILES = [
     (DATA / "ne_110m_admin_0_countries.geojson", NE + "ne_110m_admin_0_countries.geojson"),
     (DATA / "ne_50m_admin_0_countries.geojson", NE + "ne_50m_admin_0_countries.geojson"),
     (DATA / "ne_50m_rivers_lake_centerlines.geojson", NE + "ne_50m_rivers_lake_centerlines.geojson"),
+    (DATA / "ne_10m_bathymetry_K_200.geojson", NE + "ne_10m_bathymetry_K_200.geojson"),
     (MODELS / "kokoro" / "kokoro-v1.0.onnx", "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx"),
     (MODELS / "kokoro" / "voices-v1.0.bin", "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin"),
 ]

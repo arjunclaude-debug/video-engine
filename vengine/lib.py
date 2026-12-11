@@ -525,7 +525,8 @@ def _dist_to_poly(px, py, line):
 
 def map_layers():
     """Cached: land mask, elevation (0..1 for 'today'), noise."""
-    if "map" in _cache: return _cache["map"]
+    key = ("map", MLON, MLAT, MPPD)
+    if key in _cache: return _cache[key]
     S = 2
     m = Image.new("L", (W * S, H * S), 0); d = ImageDraw.Draw(m)
     for n, a in LAND:
@@ -562,8 +563,8 @@ def map_layers():
                         (92, 26.5), (91, 24.8), (89, 22.3), (87, 23.4), (84, 25), (80, 25.5), (76, 27), (73, 27), (70, 24)], blur=10)
     arid = np.clip(_poly_mask([(30, 10), (60, 12), (62, 25), (69, 23.5), (72.5, 24.5), (75.5, 28.5), (73, 31), (68, 34),
                                (60, 38), (40, 40)], blur=45) + tib * 0.8, 0, 1)
-    _cache["map"] = (land, elev_h, elev_b, plain, nz, arid)
-    return _cache["map"]
+    _cache[key] = (land, elev_h, elev_b, plain, nz, arid)
+    return _cache[key]
 
 def relief(rise=1.0, green=0.0, dry=0.0, plains=0.0, plains_col=(110, 150, 70)):
     """Return RGB image of the subcontinent; rise scales the Himalaya/Tibet relief."""
@@ -652,3 +653,149 @@ def sun(F, x, y, r, a=1.0, col=(255, 236, 200), halo=(255, 170, 100)):
     glow_disc(F, x, y, r * 6, halo, 0.55 * a, 1.6)
     glow_disc(F, x, y, r * 2.2, col, 0.6 * a, 1.5)
     L = AA(F, col, a); L.ell(x, y, r); L.done()
+
+
+# ------------------------------------------------------------------ map camera, shelf / sea level
+def set_map_cam(lon, lat, ppd):
+    """Point the relief map at another region/zoom. Cached layers are kept per camera."""
+    global MLON, MLAT, MPPD
+    MLON, MLAT, MPPD = float(lon), float(lat), float(ppd)
+
+def shelf_depth():
+    """0..1 per ocean pixel: 0 at today's coast, 1 at the 200 m isobath; -1 on land; 2 in deep water.
+    Natural Earth's K_200 polygons mark water deeper than 200 m."""
+    key = ("shelf", MLON, MLAT, MPPD)
+    if key in _cache: return _cache[key]
+    from scipy.ndimage import distance_transform_edt
+    land = map_layers()[0] > 0.5
+    deep = Image.new("L", (W, H), 0); d = ImageDraw.Draw(deep)
+    g = json.load(open(_D + "ne_10m_bathymetry_K_200.geojson"))
+    for f in g["features"]:
+        geom = f["geometry"]
+        for poly in (geom["coordinates"] if geom["type"] == "MultiPolygon" else [geom["coordinates"]]):
+            outer = np.array(poly[0])
+            if outer[:, 0].max() < MLON - 60 or outer[:, 0].min() > MLON + 60: continue
+            d.polygon([tuple(p) for p in marr(outer)], fill=255)
+            for hole in poly[1:]:
+                d.polygon([tuple(p) for p in marr(np.array(hole))], fill=0)
+    deep = np.asarray(deep) > 127
+    shelf = ~land & ~deep
+    d_coast = distance_transform_edt(~land)            # distance from land
+    d_deep = distance_transform_edt(~deep)             # distance from deep water
+    rel = d_coast / np.maximum(d_coast + d_deep, 1e-6)
+    out = np.where(land, -1.0, np.where(deep, 2.0, rel)).astype(np.float32)
+    _cache[key] = out
+    return out
+
+def sea_level_overlay(img, drop, col=(150, 140, 100)):
+    """Paint exposed continental shelf for a sea-level drop of `drop` (0 = today, 1 = 200 m).
+    Last Glacial Maximum is about 0.6 (120 m)."""
+    if drop <= 0: return img
+    rel = shelf_depth()
+    exposed = ((rel >= 0) & (rel <= 1) & (rel < drop)).astype(np.float32)
+    edge = np.clip(1 - np.abs(rel - drop) * 40, 0, 1) * (rel >= 0) * (rel <= 1)
+    m = Image.fromarray((exposed * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2))
+    base = img.copy()
+    lowland = Image.new("RGB", (W, H), col)
+    base.paste(lowland, (0, 0), m)
+    e = Image.fromarray((edge * 160).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.5))
+    base.paste((225, 235, 240), (0, 0), e)
+    return base
+
+# ------------------------------------------------------------------ gentle camera drift on a finished background
+def ken_burns(img, t, dur, z0=1.0, z1=1.06, cx=0.5, cy=0.5, dx=0.0, dy=0.0):
+    p = ease_io(clamp(t / max(dur, 0.01)))
+    z = z0 + (z1 - z0) * p
+    if abs(z - 1) < 1e-3 and not dx and not dy: return img
+    w, h = W / z, H / z
+    x0 = clamp(cx * W - w / 2 + dx * p * W, 0, W - w); y0 = clamp(cy * H - h / 2 + dy * p * H, 0, H - h)
+    return img.transform((W, H), Image.AFFINE, (w / W, 0, x0, 0, h / H, y0), resample=Image.BILINEAR)
+
+# ------------------------------------------------------------------ people and settlements (stylized silhouettes)
+def person(L, x, y, s, phase=0.0, walk=1.0, carry=None, face=1, crouch=0.0, arm_up=0.0):
+    """Human silhouette; (x, y) = feet, s = standing height. carry: 'spear', 'bow', 'basket', 'sickle'.
+    crouch 0..1 folds the legs (squatting at 1); arm_up 0..1 swings the front arm forward/up."""
+    f = face
+    sw = math.sin(phase) * 0.35 * walk * (1 - crouch)
+    hip = (x - f * s * 0.06 * crouch, y - s * (0.50 - 0.30 * crouch))
+    lean = f * s * 0.10 * crouch
+    sh = (hip[0] + f * s * 0.03 + lean, hip[1] - s * 0.30)
+    L.ell(sh[0] + f * s * 0.03, sh[1] - s * 0.11, s * 0.075, s * 0.085)                # head
+    L.poly(taper([hip, sh], s * 0.13, s * 0.15))                                       # torso
+    for k, ph in enumerate((sw, -sw)):                                                 # legs
+        if crouch > 0.05:
+            kx = hip[0] + f * s * (0.22 * crouch) + (k - 0.5) * s * 0.05
+            ky = hip[1] + s * 0.20 * (1 - 0.55 * crouch) - s * 0.08 * crouch
+            fx = hip[0] + f * s * (0.10 * crouch) + (k - 0.5) * s * 0.08
+        else:
+            kx = hip[0] + math.sin(ph) * s * 0.16; ky = hip[1] + s * 0.24
+            fx = hip[0] + math.sin(ph * 1.3) * s * 0.24
+        fy = y - max(0, math.cos(phase + k * math.pi)) * s * 0.03 * walk * (1 - crouch)
+        L.line([hip, (kx, ky), (fx, fy)], s * 0.055)
+        L.poly([(fx - f * s * 0.02, fy), (fx + f * s * 0.07, fy), (fx + f * s * 0.05, fy - s * 0.03)])  # foot
+    a1 = -sw * 0.8 + arm_up * 1.6                                                       # front arm
+    L.line([sh, (sh[0] + f * math.sin(a1) * s * 0.16, sh[1] + math.cos(a1) * s * 0.16),
+            (sh[0] + f * math.sin(a1 * 1.25) * s * 0.30, sh[1] + math.cos(a1 * 1.25) * s * 0.30)], s * 0.045)
+    hx, hy = sh[0] + f * math.sin(sw * 0.8) * s * 0.28, sh[1] + math.cos(sw * 0.8) * s * 0.28
+    L.line([sh, (sh[0] + f * math.sin(sw * 0.8) * s * 0.14, sh[1] + s * 0.15), (hx, hy)], s * 0.045)
+    if carry == "spear":
+        L.line([(hx - f * s * 0.1, hy + s * 0.25), (hx + f * s * 0.15, hy - s * 0.75)], s * 0.022)
+        L.poly([(hx + f * s * 0.13, hy - s * 0.72), (hx + f * s * 0.18, hy - s * 0.86), (hx + f * s * 0.17, hy - s * 0.7)])
+    elif carry == "bow":
+        L.d.arc([2 * (hx - s * 0.12), 2 * (hy - s * 0.35), 2 * (hx + s * 0.12), 2 * (hy + s * 0.35)],
+                -80 if f > 0 else 100, 80 if f > 0 else 260, fill=255, width=max(2, int(s * 0.045)))
+    elif carry == "basket":
+        L.ell(sh[0], sh[1] - s * 0.25, s * 0.11, s * 0.065)
+    elif carry == "sickle":
+        L.d.arc([2 * (hx - s * 0.08), 2 * (hy - s * 0.1), 2 * (hx + s * 0.08), 2 * (hy + s * 0.06)], 180, 360, fill=255,
+                width=max(2, int(s * 0.035)))
+
+def flame(F, x, y, s, t, a=1.0):
+    """Flickering campfire: layered tongues with a soft glow."""
+    fl = 0.78 + 0.22 * math.sin(t * 9.1) * math.sin(t * 5.3 + 1)
+    glow_disc(F, x, y - s * 0.3, s * 4.2, (255, 150, 70), 0.30 * fl * a, 1.4)
+    for col, sc in (((230, 90, 30), 1.0), ((255, 170, 60), 0.72), ((255, 235, 160), 0.42)):
+        L = AA(F, col, a)
+        pts = [(x - s * 0.5 * sc, y)]
+        for k in range(5):
+            q = (k + 0.5) / 5
+            hgt = s * sc * (0.9 + 0.5 * math.sin(t * (7 + k) + k * 2)) * (1 - abs(q - 0.5) * 1.2)
+            pts += [(x - s * 0.5 * sc + s * sc * q, y - hgt), (x - s * 0.5 * sc + s * sc * (q + 0.1), y - hgt * 0.45)]
+        pts.append((x + s * 0.5 * sc, y))
+        L.poly(pts); L.done()
+    lg = AA(F, (60, 36, 24), a); lg.line([(x - s * 0.6, y + 4), (x + s * 0.5, y - 6)], s * 0.12); lg.line([(x + s * 0.6, y + 4), (x - s * 0.5, y - 6)], s * 0.12); lg.done()
+
+def hut(L, x, y, s):
+    L.poly([(x - s * 0.5, y), (x - s * 0.5, y - s * 0.45), (x + s * 0.5, y - s * 0.45), (x + s * 0.5, y)])
+    L.poly([(x - s * 0.62, y - s * 0.42), (x, y - s * 0.8), (x + s * 0.62, y - s * 0.42)])
+
+def mudhouse(L, x, y, w, h):
+    L.poly([(x, y), (x, y - h), (x + w, y - h), (x + w, y)])
+
+def stone_tool(F, cx, cy, s, a=1.0, col=(176, 160, 136), dark=(120, 108, 92)):
+    """A Levallois-style point: a leaf-shaped flake with facet lines."""
+    out = [(cx, cy - s), (cx + s * 0.38, cy - s * 0.35), (cx + s * 0.42, cy + s * 0.35), (cx + s * 0.18, cy + s * 0.75),
+           (cx - s * 0.2, cy + s * 0.78), (cx - s * 0.44, cy + s * 0.3), (cx - s * 0.36, cy - s * 0.38)]
+    L = AA(F, col, a); L.poly(out); L.done()
+    sh = AA(F, dark, a * 0.6)
+    sh.poly([(cx, cy - s), (cx + s * 0.38, cy - s * 0.35), (cx + s * 0.06, cy + s * 0.1)])
+    sh.poly([(cx - s * 0.44, cy + s * 0.3), (cx - s * 0.2, cy + s * 0.78), (cx - s * 0.04, cy + s * 0.2)])
+    sh.done()
+    ln = AA(F, (90, 80, 70), a)
+    for p0, p1 in (((cx, cy - s), (cx - s * 0.04, cy + s * 0.2)), ((cx + s * 0.38, cy - s * 0.35), (cx + s * 0.06, cy + s * 0.1)),
+                   ((cx - s * 0.36, cy - s * 0.38), (cx - s * 0.04, cy + s * 0.2)), ((cx + s * 0.42, cy + s * 0.35), (cx + s * 0.04, cy + s * 0.3))):
+        ln.line([p0, p1], 1.6)
+    ln.done()
+
+def particles(F, t, n, col, a, area=(0, 0, W, H), speed=(20, 60), size=(1.5, 3.5), seed=1, drift=8.0):
+    """Falling flakes (ash, snow, dust): deterministic in t."""
+    if a <= 0: return
+    r = np.random.default_rng(seed)
+    x0, y0, x1, y1 = area
+    xs = r.uniform(x0, x1, n); ys = r.uniform(y0, y1, n); vs = r.uniform(*speed, n); ss = r.uniform(*size, n); ph = r.uniform(0, 6.28, n)
+    L = AA(F, col, a)
+    for x, y, v, sz, p in zip(xs, ys, vs, ss, ph):
+        yy = y0 + ((y - y0) + v * t) % (y1 - y0)
+        xx = x + math.sin(t * 0.7 + p) * drift
+        L.ell(xx, yy, sz)
+    L.done()

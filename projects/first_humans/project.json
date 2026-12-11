@@ -1,0 +1,20 @@
+{
+ "slug": "first_humans",
+ "dissolve": true,
+ "extra_tail": {"title": 1.0, "close": 1.0},
+ "end_card_seconds": 8.0,
+ "youtube": {
+  "en": {
+   "file_name": "From First Humans to First Cities (English)",
+   "title": "From First Humans to First Cities: How Climate Shaped India's Earliest People",
+   "description": "Part three of India's great journey. Modern humans reach India, survive the Toba super-eruption, live through the Ice Age when Sri Lanka was joined to the mainland, paint the shelters of Bhimbetka, begin farming at Mehrgarh, and build the planned cities of the Indus Valley Civilisation, until a weakening monsoon helps bring the urban age to an end around 1500 BCE.\n\nDates are approximate, and several are still debated. The animation is illustrative.\n\nKey sources: Clarkson et al. 2020 (Nature Communications, Dhaba); Kerdoncuff et al. 2025 (Cell, 50,000 years of Indian genomes); Dubey et al. 2022 (Quaternary Research, Ramasetu region); UNESCO World Heritage: Bhimbetka, Dholavira; Singh et al. 2017 (Nature Communications, Ghaggar-Hakra); Giesche et al. 2019 (Climate of the Past); Walker et al. 2018 (Meghalayan Age); Giosan et al. 2012 (PNAS).",
+   "tags": ["India", "prehistory", "Indus Valley Civilisation", "Toba", "Ice Age", "Bhimbetka", "Mehrgarh", "Dholavira", "monsoon", "documentary"]
+  },
+  "hi": {
+   "file_name": "From First Humans to First Cities (Hindi)",
+   "title": "पहले इंसानों से पहले शहरों तक: जलवायु ने कैसे गढ़ा भारत का प्राचीन इतिहास",
+   "description": "भारत की महायात्रा का तीसरा भाग। आधुनिक इंसान भारत पहुँचते हैं, टोबा महाविस्फोट झेलते हैं, हिमयुग में जीते हैं जब श्रीलंका ज़मीन से जुड़ा था, भीमबेटका में चित्र बनाते हैं, मेहरगढ़ में खेती शुरू करते हैं और सिंधु घाटी के योजनाबद्ध शहर बसाते हैं। फिर कमज़ोर पड़ता मानसून लगभग 1500 ईसा पूर्व तक शहरी दौर के अंत में भूमिका निभाता है।\n\nतारीख़ें अनुमानित हैं और कई पर अब भी बहस है। एनीमेशन सांकेतिक है।\n\nमुख्य स्रोत: Clarkson et al. 2020 (Nature Communications); Kerdoncuff et al. 2025 (Cell); Dubey et al. 2022 (Quaternary Research); UNESCO: भीमबेटका, धोलावीरा; Singh et al. 2017 (Nature Communications); Giesche et al. 2019 (Climate of the Past); Walker et al. 2018; Giosan et al. 2012 (PNAS).",
+   "tags": ["भारत", "सिंधु घाटी सभ्यता", "भीमबेटका", "हिमयुग", "India", "Indus Valley Civilisation", "prehistory", "documentary"]
+  }
+ }
+}

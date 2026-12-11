@@ -58,11 +58,29 @@ class Project:
         from .lib import W, H, ease_io, clamp
         name, dur, S, E = plan[idx]
         img = self.scene_fn[name](t, S, E, dur)
-        fi = clamp(t / (1.2 if idx == 0 else 0.5))
+        last = idx == len(plan) - 1
+        if self.meta.get("dissolve") and not last and plan[idx + 1][0] != "end":
+            # dissolve into the next scene's first frame instead of dipping to black
+            D = float(self.meta.get("dissolve_seconds", 0.7))
+            fi = clamp(t / 1.2) if idx == 0 else 1.0
+            if t > dur - D:
+                nxt = self._first_frame(plan, idx + 1)
+                img = Image.blend(img, nxt, ease_io((t - (dur - D)) / D))
+            if fi < 1: img = Image.blend(Image.new("RGB", (W, H), (0, 0, 0)), img, ease_io(fi))
+            return img
+        prev_dissolves = self.meta.get("dissolve") and idx > 0 and name != "end"
+        fi = 1.0 if prev_dissolves else clamp(t / (1.2 if idx == 0 else 0.5))
         fo = clamp((dur - t) / (1.5 if name == "end" else 0.5))
         f = min(fi, fo)
         if f < 1: img = Image.blend(Image.new("RGB", (W, H), (0, 0, 0)), img, ease_io(f))
         return img
+
+    _ff = {}
+    def _first_frame(self, plan, idx):
+        if idx not in self._ff:
+            name, dur, S, E = plan[idx]
+            self._ff[idx] = self.scene_fn[name](0.0, S, E, dur)
+        return self._ff[idx]
 
     def render_scene(self, plan, idx):
         from .lib import W, H, FPS
